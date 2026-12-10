@@ -11,3 +11,20 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 tfplan
+
+# SSH private keys and credentials
+.ssh/
+*.pem
+*.key
+id_rsa
+id_ed25519
+
+# Ansible temporary files and local data
+.ansible/
+*.retry
+
+# Environment and local secret files
+.env
+.env.*
+!.env.example
+*vault-password*
