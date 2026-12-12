@@ -13,9 +13,14 @@ output "vnet_name" {
   value       = module.network.vnet_name
 }
 
-output "subnet_name" {
-  description = "Name of the subnet"
-  value       = module.network.subnet_name
+output "linux_subnet_name" {
+  description = "Name of the Linux subnet"
+  value       = module.network.linux_subnet_name
+}
+
+output "windows_subnet_name" {
+  description = "Name of the Windows subnet"
+  value       = module.network.windows_subnet_name
 }
 
 output "log_analytics_workspace_name" {
@@ -86,4 +91,14 @@ output "postgres_server_name" {
 output "postgres_server_fqdn" {
   description = "Fully qualified domain name of the PostgreSQL server"
   value       = module.database.postgres_server_fqdn
+}
+
+output "load_balancer_public_ip" {
+  description = "Public IP address of the Load Balancer"
+  value       = module.loadbalancer.load_balancer_public_ip
+}
+
+output "load_balancer_fqdn" {
+  description = "Fully qualified domain name of the Load Balancer"
+  value       = module.loadbalancer.load_balancer_fqdn
 }

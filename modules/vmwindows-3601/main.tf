@@ -1,9 +1,10 @@
+
 resource "azurerm_availability_set" "windows" {
-  name                         = "3601-windows-as"
+  name                         = var.availability_set_name
   location                     = var.location
   resource_group_name          = var.resource_group_name
-  platform_fault_domain_count  = 2
-  platform_update_domain_count = 5
+  platform_fault_domain_count  = var.fault_domain_count
+  platform_update_domain_count = var.update_domain_count
   managed                      = true
 
   tags = var.tags
@@ -12,12 +13,12 @@ resource "azurerm_availability_set" "windows" {
 resource "azurerm_public_ip" "windows" {
   count = 1
 
-  name                = "3601-windows-pip-${count.index + 1}"
+  name                = "${var.name_prefix}-windows-pip-${count.index + 1}"
   location            = var.location
   resource_group_name = var.resource_group_name
   allocation_method   = "Static"
   sku                 = "Standard"
-  domain_name_label   = "ak3601-win-vm26"
+  domain_name_label   = var.dns_label
 
   tags = var.tags
 }
@@ -25,7 +26,7 @@ resource "azurerm_public_ip" "windows" {
 resource "azurerm_network_interface" "windows" {
   count = 1
 
-  name                = "3601-windows-nic-${count.index + 1}"
+  name                = "${var.name_prefix}-windows-nic-${count.index + 1}"
   location            = var.location
   resource_group_name = var.resource_group_name
 
@@ -42,11 +43,11 @@ resource "azurerm_network_interface" "windows" {
 resource "azurerm_windows_virtual_machine" "windows" {
   count = 1
 
-  name                = "3601-windows-vm-${count.index + 1}"
-  computer_name       = "WIN3601VM"
+  name                = "${var.name_prefix}-windows-vm-${count.index + 1}"
+  computer_name       = var.computer_name
   resource_group_name = var.resource_group_name
   location            = var.location
-  size                = "Standard_D2as_v4"
+  size                = var.vm_size
   admin_username      = var.vm_admin_username
   admin_password      = var.vm_admin_password
 
@@ -57,9 +58,9 @@ resource "azurerm_windows_virtual_machine" "windows" {
   availability_set_id = azurerm_availability_set.windows.id
 
   os_disk {
-    name                 = "3601-windows-osdisk"
-    caching              = "ReadWrite"
-    storage_account_type = "Standard_LRS"
+    name                 = "${var.name_prefix}-windows-osdisk"
+    caching              = var.os_disk_caching
+    storage_account_type = var.os_disk_storage_type
   }
 
   boot_diagnostics {
@@ -67,10 +68,10 @@ resource "azurerm_windows_virtual_machine" "windows" {
   }
 
   source_image_reference {
-    publisher = "MicrosoftWindowsServer"
-    offer     = "WindowsServer"
-    sku       = "2022-datacenter"
-    version   = "latest"
+    publisher = var.os_image_publisher
+    offer     = var.os_image_offer
+    sku       = var.os_image_sku
+    version   = var.os_image_version
   }
 
   tags = var.tags

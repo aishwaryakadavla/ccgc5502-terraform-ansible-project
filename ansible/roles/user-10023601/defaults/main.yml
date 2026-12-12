@@ -1,0 +1,11 @@
+---
+user_group: cloudadmins
+
+user_accounts:
+  - user100
+  - user200
+  - user300
+
+user_supplementary_groups:
+  - cloudadmins
+  - wheel

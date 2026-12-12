@@ -1,0 +1,72 @@
+---
+- name: Create cloudadmins group
+  ansible.builtin.group:
+    name: "{{ user_group }}"
+    state: present
+
+- name: Create user accounts
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: "{{ user_supplementary_groups | join(',') }}"
+    append: true
+    shell: /bin/bash
+    create_home: true
+    state: present
+  loop: "{{ user_accounts }}"
+
+- name: Create SSH directories for users
+  ansible.builtin.file:
+    path: "/home/{{ item }}/.ssh"
+    state: directory
+    owner: "{{ item }}"
+    group: "{{ item }}"
+    mode: '0700'
+  loop: "{{ user_accounts }}"
+
+- name: Generate SSH keys without interactive prompts
+  ansible.builtin.command:
+    cmd: >-
+      ssh-keygen -q -t rsa -b 4096
+      -N ""
+      -C "ansible-generated on {{ inventory_hostname }}"
+      -f "/home/{{ item }}/.ssh/id_rsa"
+    creates: "/home/{{ item }}/.ssh/id_rsa"
+  become_user: "{{ item }}"
+  loop: "{{ user_accounts }}"
+
+- name: Read each user's generated public SSH key
+  ansible.builtin.slurp:
+    src: "/home/{{ item }}/.ssh/id_rsa.pub"
+  register: user_public_keys
+  loop: "{{ user_accounts }}"
+
+- name: Authorize each user's own SSH public key
+  ansible.posix.authorized_key:
+    user: "{{ item.item }}"
+    key: "{{ item.content | b64decode }}"
+    state: present
+  loop: "{{ user_public_keys.results }}"
+
+- name: Create local directory for downloaded SSH keys
+  ansible.builtin.file:
+    path: "{{ playbook_dir }}/keys"
+    state: directory
+    mode: '0700'
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Download user100 private key from VM1
+  ansible.builtin.fetch:
+    src: /home/user100/.ssh/id_rsa
+    dest: "{{ playbook_dir }}/keys/user100_id_rsa"
+    flat: true
+  when: inventory_hostname == 'linux1'
+
+- name: Set secure permissions on downloaded private key
+  ansible.builtin.file:
+    path: "{{ playbook_dir }}/keys/user100_id_rsa"
+    mode: '0600'
+  delegate_to: localhost
+  become: false
+  when: inventory_hostname == 'linux1'

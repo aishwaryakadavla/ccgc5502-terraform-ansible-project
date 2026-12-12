@@ -1,0 +1,185 @@
+---
+- name: Check that the Azure data disk exists
+  ansible.builtin.stat:
+    path: /dev/disk/azure/scsi1/lun0
+    follow: true
+  register: data_disk
+
+- name: Stop if the expected data disk is missing
+  ansible.builtin.assert:
+    that:
+      - data_disk.stat.exists
+      - data_disk.stat.isblk
+    fail_msg: "Expected Azure data disk at LUN 0 was not found."
+
+- name: Read data disk partition information
+  community.general.parted:
+    device: /dev/disk/azure/scsi1/lun0
+    unit: GiB
+  register: disk_info
+
+- name: Check for existing disk signatures before partitioning
+  ansible.builtin.command:
+    argv:
+      - wipefs
+      - --no-act
+      - --noheadings
+      - --output
+      - TYPE,OFFSET,UUID,LABEL
+      - /dev/disk/azure/scsi1/lun0
+  register: disk_signatures
+  changed_when: false
+  when: disk_info.partitions | length == 0
+
+- name: Stop if an unpartitioned disk contains existing signatures
+  ansible.builtin.assert:
+    that:
+      - disk_signatures.stdout | trim == ""
+    fail_msg: "The disk contains existing signatures. Stopping to protect existing data."
+  when: disk_info.partitions | length == 0
+
+- name: Verify disk size and partition layout
+  ansible.builtin.assert:
+    that:
+      - disk_info.disk.size | float >= 9.5
+      - disk_info.disk.size | float <= 10.5
+      - >-
+        (disk_info.partitions | length == 0) or
+        (
+          disk_info.partitions | length == 2 and
+          disk_info.disk.table == 'gpt' and
+          disk_info.partitions[0].num == 1 and
+          disk_info.partitions[1].num == 2 and
+          disk_info.partitions[0].begin | float >= 0 and
+          disk_info.partitions[0].begin | float <= 0.01 and
+          disk_info.partitions[0].end | float >= 3.9 and
+          disk_info.partitions[0].end | float <= 4.1 and
+          disk_info.partitions[1].begin | float >= 3.9 and
+          disk_info.partitions[1].begin | float <= 4.1 and
+          disk_info.partitions[1].end | float >= 8.9 and
+          disk_info.partitions[1].end | float <= 9.1 and
+          disk_info.partitions[0].size | float >= 3.9 and
+          disk_info.partitions[0].size | float <= 4.1 and
+          disk_info.partitions[1].size | float >= 4.9 and
+          disk_info.partitions[1].size | float <= 5.1
+        )
+    fail_msg: "Unexpected data disk size or partition layout. No formatting will be attempted."
+
+- name: Create GPT partition table and 4 GB XFS partition
+  ansible.builtin.command:
+    argv:
+      - parted
+      - --script
+      - /dev/disk/azure/scsi1/lun0
+      - mklabel
+      - gpt
+      - mkpart
+      - xfs_data
+      - xfs
+      - 1MiB
+      - 4GiB
+  when: disk_info.partitions | length == 0
+  changed_when: true
+
+- name: Create 5 GB EXT4 partition
+  ansible.builtin.command:
+    argv:
+      - parted
+      - --script
+      - /dev/disk/azure/scsi1/lun0
+      - mkpart
+      - ext4_data
+      - ext4
+      - 4GiB
+      - 9GiB
+  when: disk_info.partitions | length == 0
+  changed_when: true
+
+
+- name: Wait for Linux to detect the new partitions
+  ansible.builtin.command:
+    argv:
+      - udevadm
+      - settle
+  changed_when: false
+
+- name: Verify both partition devices exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: true
+  register: partition_devices
+  loop:
+    - /dev/disk/azure/scsi1/lun0-part1
+    - /dev/disk/azure/scsi1/lun0-part2
+
+- name: Stop if either partition is missing
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.isblk
+    fail_msg: "Expected data disk partition was not found."
+  loop: "{{ partition_devices.results }}"
+
+- name: Inspect existing filesystem signatures on both partitions
+  ansible.builtin.command:
+    argv:
+      - blkid
+      - --probe
+      - --output
+      - value
+      - --match-tag
+      - TYPE
+      - "{{ item.device }}"
+  register: partition_filesystems
+  changed_when: false
+  failed_when: partition_filesystems.rc not in [0, 2]
+  loop:
+    - device: /dev/disk/azure/scsi1/lun0-part1
+      expected: xfs
+    - device: /dev/disk/azure/scsi1/lun0-part2
+      expected: ext4
+
+- name: Stop if either partition has an unexpected filesystem
+  ansible.builtin.assert:
+    that:
+      - item.stdout | trim == "" or item.stdout | trim == item.item.expected
+    fail_msg: "Unexpected filesystem detected. Stopping to protect existing data."
+  loop: "{{ partition_filesystems.results }}"
+
+- name: Create XFS filesystem
+  community.general.filesystem:
+    fstype: xfs
+    dev: /dev/disk/azure/scsi1/lun0-part1
+    force: false
+
+- name: Create EXT4 filesystem
+  community.general.filesystem:
+    fstype: ext4
+    dev: /dev/disk/azure/scsi1/lun0-part2
+    force: false
+
+- name: Create XFS mount directory
+  ansible.builtin.file:
+    path: /xfs
+    state: directory
+    mode: '0755'
+
+- name: Create EXT4 mount directory
+  ansible.builtin.file:
+    path: /ext4
+    state: directory
+    mode: '0755'
+
+- name: Mount XFS partition persistently
+  ansible.posix.mount:
+    path: /xfs
+    src: /dev/disk/azure/scsi1/lun0-part1
+    fstype: xfs
+    state: mounted
+
+- name: Mount EXT4 partition persistently
+  ansible.posix.mount:
+    path: /ext4
+    src: /dev/disk/azure/scsi1/lun0-part2
+    fstype: ext4
+    state: mounted

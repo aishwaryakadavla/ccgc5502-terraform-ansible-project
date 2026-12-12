@@ -28,3 +28,18 @@ id_ed25519
 .env.*
 !.env.example
 *vault-password*
+
+# Local Ansible inventory and generated SSH keys
+ansible/inventory/hosts.ini
+ansible/keys/
+
+# Temporary backups and Terraform plan output
+*.backup
+terraform-plan.txt
+
+# Terraform local files
+.terraform.lock.hcl
+
+# Temporary backups and Terraform plan output
+*.backup
+terraform-plan.txt

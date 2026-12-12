@@ -1,0 +1,50 @@
+---
+- name: Install Apache web server
+  ansible.builtin.dnf:
+    name: httpd
+    state: present
+  notify: Start and enable Apache
+
+- name: Create web server document root
+  ansible.builtin.file:
+    path: /var/www/html
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Create local directory for web server HTML files
+  ansible.builtin.file:
+    path: "{{ playbook_dir }}/files"
+    state: directory
+    mode: '0755'
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Create an HTML file containing this VM's FQDN
+  ansible.builtin.copy:
+    content: |
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>CCGC 5502 Automation Project</title>
+      </head>
+      <body>
+        <h1>CCGC 5502 Automation Project</h1>
+        <p>Managed node: {{ hostvars[inventory_hostname]['ansible_fqdn'] }}</p>
+      </body>
+      </html>
+    dest: "{{ playbook_dir }}/files/vm{{ inventory_hostname | regex_replace('^linux', '') }}.html"
+    mode: '0644'
+  delegate_to: localhost
+  become: false
+
+- name: Copy this VM's HTML file to Apache document root
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/files/vm{{ inventory_hostname | regex_replace('^linux', '') }}.html"
+    dest: /var/www/html/index.html
+    owner: root
+    group: root
+    mode: '0444'
+  notify: Start and enable Apache

@@ -1,0 +1,6 @@
+---
+- name: Validate Data Disk role structure
+  hosts: all
+  become: true
+  roles:
+    - datadisk-10023601

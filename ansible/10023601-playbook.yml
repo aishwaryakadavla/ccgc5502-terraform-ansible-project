@@ -1,0 +1,11 @@
+---
+- name: Configure all Linux virtual machines
+  hosts: linux
+  become: true
+  gather_facts: true
+
+  roles:
+    - profile-10023601
+    - user-10023601
+    - datadisk-10023601
+    - webserver-10023601

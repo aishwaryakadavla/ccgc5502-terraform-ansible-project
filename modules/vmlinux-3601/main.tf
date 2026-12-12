@@ -15,12 +15,12 @@ locals {
 resource "azurerm_public_ip" "linux" {
   for_each = local.linux_vms
 
-  name                = "3601-${each.key}-pip"
+  name                = "${var.name_prefix}-${each.key}-pip"
   location            = var.location
   resource_group_name = var.resource_group_name
   allocation_method   = "Static"
   sku                 = "Standard"
-  domain_name_label   = "aish-3601-${each.key}"
+  domain_name_label   = "${var.dns_label_prefix}-${each.key}"
 
   zones = [each.value.zone]
 
@@ -30,7 +30,7 @@ resource "azurerm_public_ip" "linux" {
 resource "azurerm_network_interface" "linux" {
   for_each = local.linux_vms
 
-  name                = "3601-${each.key}-nic"
+  name                = "${var.name_prefix}-${each.key}-nic"
   location            = var.location
   resource_group_name = var.resource_group_name
 
@@ -47,25 +47,30 @@ resource "azurerm_network_interface" "linux" {
 resource "azurerm_linux_virtual_machine" "linux" {
   for_each = local.linux_vms
 
-  name                = "3601-${each.key}"
+  name                = "${var.name_prefix}-${each.key}"
   computer_name       = each.key
   resource_group_name = var.resource_group_name
   location            = var.location
-  size                = "Standard_D2as_v4"
+  size                = var.vm_size
   zone                = each.value.zone
 
   admin_username                  = var.vm_admin_username
   admin_password                  = var.vm_admin_password
   disable_password_authentication = false
 
+  admin_ssh_key {
+    username   = var.vm_admin_username
+    public_key = var.vm_admin_ssh_public_key
+  }
+
   network_interface_ids = [
     azurerm_network_interface.linux[each.key].id
   ]
 
   os_disk {
-    name                 = "3601-${each.key}-osdisk"
+    name                 = "${var.name_prefix}-${each.key}-osdisk"
     caching              = "ReadWrite"
-    storage_account_type = "Standard_LRS"
+    storage_account_type = var.os_disk_storage_type
   }
 
   boot_diagnostics {
@@ -73,10 +78,10 @@ resource "azurerm_linux_virtual_machine" "linux" {
   }
 
   source_image_reference {
-    publisher = "OpenLogic"
-    offer     = "CentOS"
-    sku       = "8_2"
-    version   = "latest"
+    publisher = var.os_image_publisher
+    offer     = var.os_image_offer
+    sku       = var.os_image_sku
+    version   = var.os_image_version
   }
 
   tags = var.tags

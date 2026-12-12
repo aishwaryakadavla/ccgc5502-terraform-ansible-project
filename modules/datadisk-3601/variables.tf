@@ -1,3 +1,4 @@
+
 variable "resource_group_name" {
   description = "Name of the resource group"
   type        = string
@@ -21,4 +22,34 @@ variable "windows_vm_id" {
 variable "tags" {
   description = "Common project tags"
   type        = map(string)
+}
+
+variable "name_prefix" {
+  description = "Prefix used for managed data disk names"
+  type        = string
+}
+
+variable "disk_storage_type" {
+  description = "Azure managed disk storage type"
+  type        = string
+}
+
+variable "disk_size_gb" {
+  description = "Size of each managed data disk in GB"
+  type        = number
+}
+
+variable "disk_create_option" {
+  description = "Creation option for managed data disks"
+  type        = string
+}
+
+variable "disk_lun" {
+  description = "Logical unit number used for disk attachments"
+  type        = number
+}
+
+variable "disk_caching" {
+  description = "Caching mode for data disk attachments"
+  type        = string
 }

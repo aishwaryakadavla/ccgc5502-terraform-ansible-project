@@ -27,3 +27,8 @@ output "linux_nic_ids" {
   description = "IDs of the three Linux network interfaces"
   value       = { for name, nic in azurerm_network_interface.linux : name => nic.id }
 }
+
+output "linux_vm_public_ip_map" {
+  description = "Public IP addresses mapped to Linux VM names"
+  value       = { for name, pip in azurerm_public_ip.linux : name => pip.ip_address }
+}

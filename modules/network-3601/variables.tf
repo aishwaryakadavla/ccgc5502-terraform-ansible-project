@@ -1,39 +1,78 @@
 variable "resource_group_name" {
-  description = "Name of the resource group where network resources will be created"
+  description = "Resource group for network resources"
   type        = string
 }
 
 variable "location" {
-  description = "Azure region for the network resources"
+  description = "Azure region"
   type        = string
 }
 
 variable "vnet_name" {
-  description = "Name of the virtual network"
+  description = "Virtual network name"
   type        = string
 }
 
 variable "vnet_address_space" {
-  description = "Address space for the virtual network"
+  description = "Virtual network address space"
   type        = list(string)
 }
 
-variable "subnet_name" {
-  description = "Name of the subnet"
+variable "linux_subnet_name" {
+  description = "Subnet for Linux VMs"
   type        = string
 }
 
-variable "subnet_address_prefixes" {
-  description = "Address prefixes assigned to the subnet"
+variable "linux_subnet_address_prefixes" {
+  description = "Address prefixes for Linux subnet"
   type        = list(string)
 }
 
-variable "nsg_name" {
-  description = "Name of the network security group"
+variable "windows_subnet_name" {
+  description = "Subnet for Windows VM"
   type        = string
+}
+
+variable "windows_subnet_address_prefixes" {
+  description = "Address prefixes for Windows subnet"
+  type        = list(string)
+}
+
+variable "linux_nsg_name" {
+  description = "NSG for Linux subnet"
+  type        = string
+}
+
+variable "windows_nsg_name" {
+  description = "NSG for Windows subnet"
+  type        = string
+}
+
+variable "ssh_rule_name" {
+  type = string
+}
+
+variable "ssh_rule_priority" {
+  type = number
+}
+
+variable "ssh_source_address_prefix" {
+  type = string
+}
+
+variable "http_rule_name" {
+  type = string
+}
+
+variable "http_rule_priority" {
+  type = number
+}
+
+variable "http_source_address_prefix" {
+  type = string
 }
 
 variable "tags" {
-  description = "Common tags applied to network resources"
+  description = "Common resource tags"
   type        = map(string)
 }

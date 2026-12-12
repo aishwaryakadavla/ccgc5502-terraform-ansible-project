@@ -1,0 +1,14 @@
+---
+- name: Add the required Ansible comment to /etc/profile
+  ansible.builtin.lineinfile:
+    path: /etc/profile
+    line: "#Test block added by Ansible……n10023601"
+    state: present
+    create: true
+
+- name: Set the automatic session timeout
+  ansible.builtin.lineinfile:
+    path: /etc/profile
+    line: "export TMOUT=1500"
+    state: present
+    create: true
